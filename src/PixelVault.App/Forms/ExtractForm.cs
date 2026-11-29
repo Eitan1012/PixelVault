@@ -1,3 +1,5 @@
+using PixelVault.Core.Steganography;
+
 namespace PixelVault.App;
 
 public class ExtractForm : Form
@@ -41,6 +43,7 @@ public class ExtractForm : Form
         preview.BackColor = Color.WhiteSmoke;
         preview.SizeMode = PictureBoxSizeMode.Zoom;
         TextBox result = new TextBox();
+        result.MaxLength = 0;
         result.Multiline = true;
         result.Dock = DockStyle.Fill;
         result.ReadOnly = true;
@@ -56,5 +59,49 @@ public class ExtractForm : Form
         layout.Controls.Add(preview, 0, 1);
         layout.Controls.Add(result, 0, 2);
         layout.Controls.Add(extractButton, 0, 3);
+        chooseButton.Click += (sender, e) =>
+        {
+            using OpenFileDialog dialog = new OpenFileDialog();
+            dialog.Title = "Select a PNG file";
+            dialog.Filter = "PNG Files|*.png";
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+            try
+            {
+                using Image image = Image.FromFile(dialog.FileName);
+                Bitmap bitmap = new Bitmap(image);
+                preview.Image?.Dispose();
+                preview.Image = bitmap;
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Couldn't load the image");
+            }
+        };
+        FormClosed += (sender, e) =>
+        {
+            preview.Image?.Dispose();
+        };
+        extractButton.Click += (sender, e) =>
+        {
+            if (preview.Image is not Bitmap bitmap)
+            {
+                MessageBox.Show("Please select a PNG image first.");
+                return;
+            }
+            try
+            {
+                byte[] rgb = ImageConverter.GetRgb(bitmap);
+                result.Text = TextSteganography.ExtractText(rgb);
+
+            }
+            catch (Exception ex)
+            {
+                result.Clear();
+                MessageBox.Show($"Error extracting text: {ex.Message}");
+            }
+        };
     }
 }

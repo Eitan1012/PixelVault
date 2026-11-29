@@ -1,3 +1,7 @@
+using System.Text;
+using PixelVault.Core.Steganography;
+using System.Drawing.Imaging;
+
 namespace PixelVault.App;
 
 public class InsertForm : Form
@@ -40,6 +44,7 @@ public class InsertForm : Form
         preview.BackColor = Color.WhiteSmoke;
         preview.SizeMode = PictureBoxSizeMode.Zoom;
         TextBox message = new TextBox();
+        message.MaxLength = 0;
         message.Multiline = true;
         message.Dock = DockStyle.Fill;
         message.PlaceholderText = "Enter text...";
@@ -55,5 +60,66 @@ public class InsertForm : Form
         layout.Controls.Add(preview, 0, 1); 
         layout.Controls.Add(message, 0, 2);
         layout.Controls.Add(insertButton, 0, 3);
+                chooseButton.Click += (sender, e) =>
+        {
+            using OpenFileDialog dialog = new OpenFileDialog();
+            dialog.Title = "Select a PNG file";
+            dialog.Filter = "PNG Files|*.png";
+            if (dialog.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+            try
+            {
+                using Image image = Image.FromFile(dialog.FileName);
+                Bitmap bitmap = new Bitmap(image);
+                preview.Image?.Dispose();
+                preview.Image = bitmap;
+                long capacity = CapacityCalculator.GetCapacity(bitmap.Width, bitmap.Height);
+                Text = $"PixelVault - Capacity: {capacity} bytes";
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("Couldn't load the image");
+            }
+        };
+        FormClosed += (sender, e) =>
+        {
+            preview.Image?.Dispose();
+        };
+
+        insertButton.Click += (sender, e) =>
+        {
+          if (preview.Image is not Bitmap bitmap)
+          {
+            MessageBox.Show("No image loaded.");
+            return;
+          }
+          if (string.IsNullOrEmpty(message.Text))
+          {
+            MessageBox.Show("No message to insert.");
+            return;
+          }
+          try
+            {
+                byte[] rgb = ImageConverter.GetRgb(bitmap);
+                TextSteganography.InsertText(message.Text, rgb);
+                using Bitmap output = ImageConverter.CreateBitmap(rgb, bitmap.Width, bitmap.Height);
+                using SaveFileDialog dialog = new SaveFileDialog();
+                dialog.Filter = "PNG Files|*.png";
+                dialog.FileName = "PixelVault.png";
+                if (dialog.ShowDialog(this) == DialogResult.OK)
+                {
+                    output.Save(dialog.FileName, ImageFormat.Png);
+                    MessageBox.Show("Data inserted successfully!");
+                }
+            }  
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error: {ex.Message}");
+            }
+        };
+
+
     }
 }
