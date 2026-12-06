@@ -1,4 +1,6 @@
 using PixelVault.Core.Steganography;
+using PixelVault.Core.Payloads;
+using System.Text;
 
 namespace PixelVault.App;
 
@@ -38,6 +40,13 @@ public class ExtractForm : Form
         chooseButton.Size = new Size(130, 35);
         toolbar.Controls.Add(chooseButton);
         toolbar.Controls.Add(backButton);
+        Payload? extractedPayload = null;
+        Button saveButton = new Button();
+        saveButton.Text = "Save File";
+        saveButton.Size = new Size(130, 35);
+        saveButton.Cursor = Cursors.Hand;
+        toolbar.Controls.Add(saveButton);
+
         PictureBox preview = new PictureBox();
         preview.Dock = DockStyle.Fill;
         preview.BackColor = Color.WhiteSmoke;
@@ -86,6 +95,9 @@ public class ExtractForm : Form
         };
         extractButton.Click += (sender, e) =>
         {
+            extractedPayload = null;
+            saveButton.Enabled = false;
+            result.Clear();
             if (preview.Image is not Bitmap bitmap)
             {
                 MessageBox.Show("Please select a PNG image first.");
@@ -94,14 +106,49 @@ public class ExtractForm : Form
             try
             {
                 byte[] rgb = ImageConverter.GetRgb(bitmap);
-                result.Text = TextSteganography.ExtractText(rgb);
-
+                extractedPayload = PayloadSteganography.ExtractPayload(rgb);
+                result.Text = $"File Name: {extractedPayload.FileName}\r\nType: {extractedPayload.Type}\r\nData Size: {extractedPayload.Data.Length} bytes";
+                if (extractedPayload.Type == PayloadType.Text)
+                {
+                    result.AppendText("\r\n\r\n");
+                    result.AppendText(Encoding.UTF8.GetString(extractedPayload.Data));
+                }
+                saveButton.Enabled = true;
             }
             catch (Exception ex)
             {
+                extractedPayload = null;
                 result.Clear();
-                MessageBox.Show($"Error extracting text: {ex.Message}");
+                MessageBox.Show($"Failed to extract payload: {ex.Message}");
+            }
+
+
+        };
+        saveButton.Click += (sender, e) =>
+        {
+            if (extractedPayload == null)
+            {
+                MessageBox.Show("No payload to save. Please extract data first.");
+                return;
+            }
+            try{
+            using SaveFileDialog dialog = new SaveFileDialog();
+            dialog.Title = "Save Extracted File";
+            dialog.Filter = "All Files|*.*";
+            dialog.FileName = Path.GetFileName(extractedPayload.FileName);
+            dialog.AddExtension = false;
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                File.WriteAllBytes(dialog.FileName, extractedPayload.Data);
+                MessageBox.Show("File saved successfully!");
+            }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Failed to save file: {ex.Message}");
             }
         };
+
+
     }
 }

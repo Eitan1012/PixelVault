@@ -1,6 +1,7 @@
 using System.Text;
 using PixelVault.Core.Steganography;
 using System.Drawing.Imaging;
+using PixelVault.Core.Payloads;
 
 namespace PixelVault.App;
 
@@ -39,6 +40,29 @@ public class InsertForm : Form
         chooseButton.Size = new Size(130, 35);
         toolbar.Controls.Add(chooseButton);
         toolbar.Controls.Add(backButton);
+        string? selectedFilePath = null;
+        Button chooseFileButton = new Button();
+        chooseFileButton.Text = "Choose File";
+        chooseFileButton.Size = new Size(130, 35);
+        chooseFileButton.Cursor = Cursors.Hand;
+        Label fileLabel = new Label();
+        fileLabel.Text = "No file selected";
+        fileLabel.Size = new Size(180, 35);
+        fileLabel.TextAlign = ContentAlignment.MiddleLeft;
+        fileLabel.AutoEllipsis = true;
+        toolbar.Controls.Add(chooseFileButton);
+        toolbar.Controls.Add(fileLabel);
+        chooseFileButton.Click += (sender, e) =>
+        {
+            using OpenFileDialog dialog = new OpenFileDialog();
+            dialog.Title = "Select a file";
+            dialog.Filter = "All Files|*.*";
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                selectedFilePath = dialog.FileName;
+                fileLabel.Text = Path.GetFileName(selectedFilePath);
+            }
+        }; 
         PictureBox preview = new PictureBox();
         preview.Dock = DockStyle.Fill;
         preview.BackColor = Color.WhiteSmoke;
@@ -90,20 +114,29 @@ public class InsertForm : Form
 
         insertButton.Click += (sender, e) =>
         {
-          if (preview.Image is not Bitmap bitmap)
-          {
-            MessageBox.Show("No image loaded.");
-            return;
-          }
-          if (string.IsNullOrEmpty(message.Text))
-          {
-            MessageBox.Show("No message to insert.");
-            return;
-          }
-          try
+            if (preview.Image is not Bitmap bitmap)
             {
+                MessageBox.Show("Please select a PNG image first.");
+                return;
+            }
+            if (selectedFilePath == null && string.IsNullOrEmpty(message.Text)) 
+            {
+                MessageBox.Show("Please select a file or enter a message.");
+                return;
+            }
+            try
+            {
+             Payload payload;
+             if (selectedFilePath != null)
+                {
+                    payload = PayloadFactory.FromFile(selectedFilePath);
+                }
+                else
+                {
+                    payload = PayloadFactory.FromText(message.Text);
+                }   
                 byte[] rgb = ImageConverter.GetRgb(bitmap);
-                TextSteganography.InsertText(message.Text, rgb);
+                PayloadSteganography.InsertPayload(payload, rgb);
                 using Bitmap output = ImageConverter.CreateBitmap(rgb, bitmap.Width, bitmap.Height);
                 using SaveFileDialog dialog = new SaveFileDialog();
                 dialog.Filter = "PNG Files|*.png";
@@ -113,13 +146,13 @@ public class InsertForm : Form
                     output.Save(dialog.FileName, ImageFormat.Png);
                     MessageBox.Show("Data inserted successfully!");
                 }
-            }  
+            }
             catch (Exception ex)
             {
                 MessageBox.Show($"Error: {ex.Message}");
             }
+
+
         };
-
-
     }
 }
